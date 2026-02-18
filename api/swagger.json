@@ -1,0 +1,440 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "NODAX Hyper-V Borg API",
+    "description": "REST API for managing Hyper-V virtual machines, backups, schedules, and storage integrations.",
+    "version": "1.0.0",
+    "contact": { "name": "NODAX" }
+  },
+  "servers": [{ "url": "http://localhost:9000", "description": "Local agent" }],
+  "security": [{ "ApiKeyAuth": [] }],
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": { "type": "apiKey", "in": "header", "name": "X-API-Key" }
+    },
+    "schemas": {
+      "VM": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "state": { "type": "string" },
+          "cpuUsage": { "type": "number" },
+          "memoryAssigned": { "type": "integer" }
+        }
+      },
+      "VMDetail": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "state": { "type": "string" },
+          "generation": { "type": "integer" },
+          "version": { "type": "string" },
+          "path": { "type": "string" },
+          "uptime": { "type": "string" },
+          "cpuUsage": { "type": "number" },
+          "memoryAssigned": { "type": "integer" },
+          "hardDrives": { "type": "array", "items": { "type": "string" } },
+          "networkAdapters": { "type": "array", "items": { "type": "string" } },
+          "snapshots": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "HostInfo": {
+        "type": "object",
+        "properties": {
+          "computerName": { "type": "string" },
+          "osName": { "type": "string" },
+          "cpuUsage": { "type": "number" },
+          "totalRAM": { "type": "integer" },
+          "usedRAM": { "type": "integer" },
+          "ramUsePct": { "type": "number" },
+          "uptime": { "type": "string" },
+          "vmCount": { "type": "integer" },
+          "vmRunning": { "type": "integer" },
+          "disks": { "type": "array", "items": { "$ref": "#/components/schemas/DiskInfo" } }
+        }
+      },
+      "DiskInfo": {
+        "type": "object",
+        "properties": {
+          "drive": { "type": "string" },
+          "totalGB": { "type": "number" },
+          "freeGB": { "type": "number" },
+          "usePct": { "type": "number" }
+        }
+      },
+      "LogEntry": {
+        "type": "object",
+        "properties": {
+          "ID": { "type": "integer" },
+          "Timestamp": { "type": "string" },
+          "Type": { "type": "string" },
+          "TargetVM": { "type": "string" },
+          "Status": { "type": "string" },
+          "Message": { "type": "string" }
+        }
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "ID": { "type": "integer" },
+          "CronString": { "type": "string" },
+          "VMList": { "type": "string" },
+          "Destination": { "type": "string" },
+          "Enabled": { "type": "boolean" }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "BackupPath": { "type": "string" },
+          "ServerPort": { "type": "string" },
+          "ApiKey": { "type": "string" },
+          "Archiver": { "type": "string", "enum": ["zip", "7z", "zstd"] },
+          "CompressionLevel": { "type": "integer", "minimum": 0, "maximum": 9 },
+          "RetentionCount": { "type": "integer" },
+          "S3Enabled": { "type": "boolean" },
+          "S3Endpoint": { "type": "string" },
+          "S3Region": { "type": "string" },
+          "S3Bucket": { "type": "string" },
+          "S3AccessKey": { "type": "string" },
+          "S3SecretKey": { "type": "string" },
+          "S3Prefix": { "type": "string" },
+          "S3RetentionCount": { "type": "integer" },
+          "SMBEnabled": { "type": "boolean" },
+          "SMBPath": { "type": "string" },
+          "SMBUser": { "type": "string" },
+          "SMBPassword": { "type": "string" },
+          "WebDAVEnabled": { "type": "boolean" },
+          "WebDAVURL": { "type": "string" },
+          "WebDAVUser": { "type": "string" },
+          "WebDAVPassword": { "type": "string" },
+          "WebDAVPath": { "type": "string" },
+          "TelegramBotToken": { "type": "string" },
+          "TelegramChatID": { "type": "string" },
+          "TelegramEnabled": { "type": "boolean" },
+          "TelegramOnlyErrors": { "type": "boolean" }
+        }
+      },
+      "BackupFile": {
+        "type": "object",
+        "properties": {
+          "vmName": { "type": "string" },
+          "fileName": { "type": "string" },
+          "filePath": { "type": "string" },
+          "size": { "type": "integer" },
+          "date": { "type": "string" }
+        }
+      },
+      "HealthReport": {
+        "type": "object",
+        "properties": {
+          "timestamp": { "type": "string" },
+          "overall": { "type": "string", "enum": ["ok", "warning", "critical"] },
+          "checks": { "type": "array", "items": { "$ref": "#/components/schemas/HealthCheck" } }
+        }
+      },
+      "HealthCheck": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "status": { "type": "string" },
+          "message": { "type": "string" },
+          "value": { "type": "string" }
+        }
+      },
+      "S3Object": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string" },
+          "lastModified": { "type": "string" },
+          "size": { "type": "integer" },
+          "isDir": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/status": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Server status",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "properties": { "status": { "type": "string" }, "version": { "type": "string" } } } } } } }
+      }
+    },
+    "/api/v1/host/info": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Host system information",
+        "description": "Returns CPU, RAM, disk usage, uptime, VM count",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HostInfo" } } } } }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Health check report",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HealthReport" } } } } }
+      }
+    },
+    "/api/v1/metrics": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Prometheus metrics",
+        "responses": { "200": { "description": "Prometheus text format", "content": { "text/plain": { "schema": { "type": "string" } } } } }
+      }
+    },
+    "/api/v1/vms": {
+      "get": {
+        "tags": ["Virtual Machines"],
+        "summary": "List all VMs",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/VM" } } } } } }
+      }
+    },
+    "/api/v1/vm/{name}/detail": {
+      "get": {
+        "tags": ["Virtual Machines"],
+        "summary": "VM detailed info",
+        "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VMDetail" } } } } }
+      }
+    },
+    "/api/v1/vm/{name}/action": {
+      "post": {
+        "tags": ["Virtual Machines"],
+        "summary": "VM action (start/stop/restart)",
+        "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "action": { "type": "string", "enum": ["start", "stop", "restart"] } }, "required": ["action"] } } } },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/vm/{name}/backup": {
+      "post": {
+        "tags": ["Backups"],
+        "summary": "Backup a VM",
+        "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "destination": { "type": "string" } }, "required": ["destination"] } } } },
+        "responses": { "200": { "description": "Backup started" } }
+      }
+    },
+    "/api/v1/vm/{name}/snapshot": {
+      "post": {
+        "tags": ["Virtual Machines"],
+        "summary": "Create VM snapshot",
+        "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "snapshotName": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/vm/{name}/rename": {
+      "post": {
+        "tags": ["Virtual Machines"],
+        "summary": "Rename a VM",
+        "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "newName": { "type": "string" } }, "required": ["newName"] } } } },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/vm/{name}/delete": {
+      "post": {
+        "tags": ["Virtual Machines"],
+        "summary": "Delete a VM",
+        "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/vm/deploy": {
+      "post": {
+        "tags": ["Virtual Machines"],
+        "summary": "Create a new VM",
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "osType": { "type": "string", "enum": ["windows", "linux"] }, "cpu": { "type": "integer" }, "ramGB": { "type": "integer" }, "storagePath": { "type": "string" }, "disksGB": { "type": "array", "items": { "type": "integer" } }, "switchName": { "type": "string" } }, "required": ["name", "storagePath"] } } } },
+        "responses": { "200": { "description": "VM created" } }
+      }
+    },
+    "/api/v1/vm/switches": {
+      "get": {
+        "tags": ["Virtual Machines"],
+        "summary": "List Hyper-V virtual switches",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "type": "string" } } } } } }
+      }
+    },
+    "/api/v1/vm/restore": {
+      "post": {
+        "tags": ["Backups"],
+        "summary": "Restore VM from backup archive",
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "archivePath": { "type": "string" }, "newVMName": { "type": "string" }, "restorePath": { "type": "string" } }, "required": ["archivePath"] } } } },
+        "responses": { "200": { "description": "Restore started" } }
+      }
+    },
+    "/api/v1/backups/list": {
+      "get": {
+        "tags": ["Backups"],
+        "summary": "List backup archives",
+        "parameters": [{ "name": "dir", "in": "query", "schema": { "type": "string" }, "description": "Backup directory path" }],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/BackupFile" } } } } } }
+      }
+    },
+    "/api/v1/backups/logs": {
+      "get": {
+        "tags": ["Backups"],
+        "summary": "Get backup logs (text)",
+        "responses": { "200": { "description": "OK", "content": { "text/plain": { "schema": { "type": "string" } } } } }
+      }
+    },
+    "/api/v1/logs": {
+      "get": {
+        "tags": ["Logs"],
+        "summary": "Get operation logs",
+        "parameters": [{ "name": "limit", "in": "query", "schema": { "type": "integer", "default": 100 } }],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/LogEntry" } } } } } }
+      }
+    },
+    "/api/v1/logs/purge": {
+      "post": {
+        "tags": ["Logs"],
+        "summary": "Purge all operation logs",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/logs/count": {
+      "get": {
+        "tags": ["Logs"],
+        "summary": "Get log entry count",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "properties": { "count": { "type": "integer" } } } } } } }
+      }
+    },
+    "/api/v1/logs/stream": {
+      "get": {
+        "tags": ["Logs"],
+        "summary": "JSON log stream (Grafana compatible)",
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "Get current settings",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Settings" } } } } }
+      },
+      "post": {
+        "tags": ["Settings"],
+        "summary": "Update settings",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Settings" } } } },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/schedules": {
+      "get": {
+        "tags": ["Schedules"],
+        "summary": "List backup schedules",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Schedule" } } } } } }
+      },
+      "post": {
+        "tags": ["Schedules"],
+        "summary": "Create backup schedule",
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Schedule" } } } },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/schedules/{id}": {
+      "put": {
+        "tags": ["Schedules"],
+        "summary": "Update schedule",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Schedule" } } } },
+        "responses": { "200": { "description": "OK" } }
+      },
+      "delete": {
+        "tags": ["Schedules"],
+        "summary": "Delete schedule",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/s3/browse": {
+      "get": {
+        "tags": ["S3 Storage"],
+        "summary": "Browse S3 bucket",
+        "parameters": [{ "name": "prefix", "in": "query", "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "properties": { "objects": { "type": "array", "items": { "$ref": "#/components/schemas/S3Object" } } } } } } } }
+      }
+    },
+    "/api/v1/s3/delete": {
+      "post": {
+        "tags": ["S3 Storage"],
+        "summary": "Delete S3 object",
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "key": { "type": "string" } }, "required": ["key"] } } } },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/s3/download": {
+      "get": {
+        "tags": ["S3 Storage"],
+        "summary": "Download S3 object",
+        "parameters": [{ "name": "key", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "File stream", "content": { "application/octet-stream": {} } } }
+      }
+    },
+    "/api/v1/smb/browse": {
+      "get": {
+        "tags": ["SMB Storage"],
+        "summary": "Browse SMB share",
+        "parameters": [{ "name": "path", "in": "query", "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/smb/delete": {
+      "post": {
+        "tags": ["SMB Storage"],
+        "summary": "Delete file on SMB share",
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "key": { "type": "string" } }, "required": ["key"] } } } },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/smb/download": {
+      "get": {
+        "tags": ["SMB Storage"],
+        "summary": "Download file from SMB",
+        "parameters": [{ "name": "key", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "File stream" } }
+      }
+    },
+    "/api/v1/webdav/browse": {
+      "get": {
+        "tags": ["WebDAV Storage"],
+        "summary": "Browse WebDAV directory",
+        "parameters": [{ "name": "path", "in": "query", "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/webdav/delete": {
+      "post": {
+        "tags": ["WebDAV Storage"],
+        "summary": "Delete file on WebDAV",
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "key": { "type": "string" } }, "required": ["key"] } } } },
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/api/v1/webdav/download": {
+      "get": {
+        "tags": ["WebDAV Storage"],
+        "summary": "Download file from WebDAV",
+        "parameters": [{ "name": "key", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "File stream" } }
+      }
+    },
+    "/api/v1/test/smb": {
+      "get": {
+        "tags": ["SMB Storage"],
+        "summary": "Test SMB connection",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "message": { "type": "string" }, "error": { "type": "string" } } } } } } }
+      }
+    },
+    "/api/v1/test/webdav": {
+      "get": {
+        "tags": ["WebDAV Storage"],
+        "summary": "Test WebDAV connection",
+        "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "message": { "type": "string" }, "error": { "type": "string" } } } } } } }
+      }
+    }
+  }
+}

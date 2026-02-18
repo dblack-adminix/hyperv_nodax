@@ -1,0 +1,23 @@
+{
+    "$schema": "https://wails.io/schemas/config.v2.json",
+    "name": "nodax",
+    "outputfilename": "nodax",
+    "frontend:install": "npm install",
+    "frontend:build": "npm run build",
+    "frontend:dev:watcher": "npm run dev",
+    "frontend:dev:serverUrl": "auto",
+    "author": {
+        "name": "NODAX Team",
+        "email": "team@nodax.dev"
+    },
+    "info": {
+        "companyName": "NODAX",
+        "productName": "NODAX Hyper-V Borg",
+        "productVersion": "1.0.0",
+        "copyright": "Copyright © 2026",
+        "comments": "Hyper-V Virtual Machine Backup Manager"
+    },
+    "wailsjsdir": "./frontend",
+    "assetdir": "./frontend/dist",
+    "reloaddirs": "frontend/src"
+}

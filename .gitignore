@@ -1,0 +1,50 @@
+# Build directories
+build/bin/
+dist/
+release/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.zip
+
+# Database
+*.db
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.agent/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backup / temp
+*.bak
+*.tmp
+*.old
+deploy/*.exe
+deploy/*.zip
+nodax.exe
+nodax-server-local.exe
+
+# Wails
+wails_build_log.txt
